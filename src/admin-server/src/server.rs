@@ -51,7 +51,10 @@ use reqwest::StatusCode;
 use std::path::PathBuf;
 use std::{net::SocketAddr, sync::Arc, time::Instant};
 use tokio::fs;
-use tower_http::{cors::CorsLayer, services::ServeDir};
+use tower_http::{
+    cors::{AllowOrigin, CorsLayer},
+    services::ServeDir,
+};
 use tracing::{info, warn};
 
 pub struct AdminServer {}
@@ -73,7 +76,13 @@ impl AdminServer {
             .nest("/api", self.api_route())
             .with_state(state)
             .layer(middleware::from_fn(access_log_middleware))
-            .layer(CorsLayer::permissive());
+            .layer(
+                CorsLayer::new()
+                    .allow_origin(AllowOrigin::mirror_request())
+                    .allow_methods([Method::GET, Method::POST])
+                    .allow_headers(tower_http::cors::Any)
+                    .max_age(std::time::Duration::from_secs(3600)),
+            );
 
         let listener = tokio::net::TcpListener::bind(&ip).await.unwrap();
         info!(
@@ -229,17 +238,33 @@ async fn access_log_middleware(
     response
 }
 
+/// Extract the client IP address for logging purposes.
+///
+/// SECURITY NOTE: The X-Forwarded-For and X-Real-IP headers can be spoofed by
+/// clients. When behind a trusted reverse proxy, only the proxy-appended values
+/// should be trusted. The socket address is always included alongside the header
+/// value for auditability. Do NOT use this value for authentication or
+/// authorization decisions.
 fn extract_client_ip(headers: &HeaderMap, socket_addr: SocketAddr) -> String {
+    let peer_ip = socket_addr.ip().to_string();
+
     if let Some(forwarded_for) = headers.get("x-forwarded-for") {
         if let Ok(forwarded_str) = forwarded_for.to_str() {
             if let Some(first_ip) = forwarded_str.split(',').next() {
-                return first_ip.trim().to_string();
+                let claimed_ip = first_ip.trim();
+                if claimed_ip != peer_ip {
+                    return format!("{} (peer: {})", claimed_ip, peer_ip);
+                }
+                return claimed_ip.to_string();
             }
         }
     }
 
     if let Some(real_ip) = headers.get("x-real-ip") {
         if let Ok(real_ip_str) = real_ip.to_str() {
+            if real_ip_str != peer_ip {
+                return format!("{} (peer: {})", real_ip_str, peer_ip);
+            }
             return real_ip_str.to_string();
         }
     }
@@ -248,12 +273,15 @@ fn extract_client_ip(headers: &HeaderMap, socket_addr: SocketAddr) -> String {
         if let Ok(forwarded_str) = forwarded.to_str() {
             for part in forwarded_str.split(';') {
                 if let Some(for_part) = part.trim().strip_prefix("for=") {
+                    if for_part != peer_ip {
+                        return format!("{} (peer: {})", for_part, peer_ip);
+                    }
                     return for_part.to_string();
                 }
             }
         }
     }
-    socket_addr.ip().to_string()
+    peer_ip
 }
 
 pub async fn index(State(_state): State<Arc<HttpState>>) -> String {

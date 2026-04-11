@@ -51,7 +51,11 @@ pub async fn start_grpc_server(
     grpc_port: u32,
 ) -> Result<(), CommonError> {
     let ip = format!("0.0.0.0:{grpc_port}").parse()?;
-    let cors_layer = tower_http::cors::CorsLayer::very_permissive();
+    let cors_layer = tower_http::cors::CorsLayer::new()
+        .allow_origin(tower_http::cors::AllowOrigin::mirror_request())
+        .allow_methods(tower_http::cors::Any)
+        .allow_headers(tower_http::cors::Any)
+        .max_age(std::time::Duration::from_secs(3600));
     let layer = tower::ServiceBuilder::new()
         .layer(BaseMiddlewareLayer::default())
         .into_inner();

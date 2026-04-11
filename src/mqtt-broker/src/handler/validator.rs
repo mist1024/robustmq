@@ -442,7 +442,7 @@ pub fn connection_max_packet_size(
 }
 
 pub fn client_id_validator(client_id: &str) -> bool {
-    if client_id.len() == 5 && client_id.len() > 23 {
+    if client_id.len() < 1 || client_id.len() > 23 {
         return false;
     }
     true

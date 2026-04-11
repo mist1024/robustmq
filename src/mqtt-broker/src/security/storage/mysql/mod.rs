@@ -23,6 +23,7 @@ use dashmap::DashMap;
 use metadata_struct::acl::mqtt_acl::MqttAcl;
 use metadata_struct::acl::mqtt_blacklist::MqttAclBlackList;
 use metadata_struct::mqtt::user::MqttUser;
+use mysql::params;
 use mysql::prelude::Queryable;
 use mysql::Pool;
 use third_driver::mysql::build_mysql_conn_pool;
@@ -120,11 +121,15 @@ impl AuthStorageAdapter for MySQLAuthStorageAdapter {
     async fn get_user(&self, username: String) -> Result<Option<MqttUser>, MqttBrokerError> {
         let mut conn = self.pool.get_conn()?;
         let sql = format!(
-            "select username,password,salt,is_superuser,created from {} where username='{}'",
+            "select username,password,salt,is_superuser,created from {} where username=:username",
             self.table_user(),
-            username
         );
-        let data: Vec<(String, String, Option<String>, u8, Option<String>)> = conn.query(sql)?;
+        let data: Vec<(String, String, Option<String>, u8, Option<String>)> = conn.exec(
+            sql,
+            params! {
+                "username" => &username,
+            },
+        )?;
         if let Some(value) = data.first() {
             return Ok(Some(MqttUser {
                 username: value.0.clone(),
@@ -138,24 +143,32 @@ impl AuthStorageAdapter for MySQLAuthStorageAdapter {
     async fn save_user(&self, user_info: MqttUser) -> ResultMqttBrokerError {
         let mut conn = self.pool.get_conn()?;
         let sql = format!(
-            "insert into {} ( `username`, `password`, `is_superuser`, `salt`) values ('{}', '{}', '{}', null);",
+            "insert into {} ( `username`, `password`, `is_superuser`, `salt`) values (:username, :password, :is_superuser, null)",
             self.table_user(),
-            user_info.username,
-            user_info.password,
-            user_info.is_superuser as i32,
         );
-        let _data: Vec<(String, String, Option<String>, u8)> = conn.query(sql)?;
+        conn.exec_drop(
+            sql,
+            params! {
+                "username" => &user_info.username,
+                "password" => &user_info.password,
+                "is_superuser" => user_info.is_superuser as i32,
+            },
+        )?;
         return Ok(());
     }
 
     async fn delete_user(&self, username: String) -> ResultMqttBrokerError {
         let mut conn = self.pool.get_conn()?;
         let sql = format!(
-            "delete from {} where username = '{}';",
+            "delete from {} where username = :username",
             self.table_user(),
-            username
         );
-        let _data: Vec<(String, String, Option<String>, u8, Option<String>)> = conn.query(sql)?;
+        conn.exec_drop(
+            sql,
+            params! {
+                "username" => &username,
+            },
+        )?;
         return Ok(());
     }
 
@@ -179,50 +192,49 @@ impl AuthStorageAdapter for MySQLAuthStorageAdapter {
 
         let mut conn = self.pool.get_conn()?;
         let sql = format!(
-            "insert into {} (allow, ipaddr, username, clientid, access, topic) values ('{}', '{}', '{}', '{}', '{}', '{}');",
+            "insert into {} (allow, ipaddr, username, clientid, access, topic) values (:allow, :ipaddr, :username, :clientid, :access, :topic)",
             self.table_acl(),
-            allow,
-            acl.ip,
-            username,
-            clientid,
-            access,
-            acl.topic,
         );
 
-        let _: Vec<(
-            u8,
-            String,
-            Option<String>,
-            Option<String>,
-            u8,
-            Option<String>,
-        )> = conn.query(sql)?;
+        conn.exec_drop(
+            sql,
+            params! {
+                "allow" => allow,
+                "ipaddr" => &acl.ip,
+                "username" => &username,
+                "clientid" => &clientid,
+                "access" => access,
+                "topic" => &acl.topic,
+            },
+        )?;
 
         return Ok(());
     }
 
     async fn delete_acl(&self, acl: MqttAcl) -> ResultMqttBrokerError {
         let mut conn = self.pool.get_conn()?;
-        let sql = match acl.resource_type {
-            MqttAclResourceType::ClientId => format!(
-                "delete from {} where clientid = '{}';",
-                self.table_acl(),
-                acl.resource_name
+        let (sql, param_name) = match acl.resource_type {
+            MqttAclResourceType::ClientId => (
+                format!(
+                    "delete from {} where clientid = :resource_name",
+                    self.table_acl(),
+                ),
+                "resource_name",
             ),
-            MqttAclResourceType::User => format!(
-                "delete from {} where username = '{}';",
-                self.table_acl(),
-                acl.resource_name
+            MqttAclResourceType::User => (
+                format!(
+                    "delete from {} where username = :resource_name",
+                    self.table_acl(),
+                ),
+                "resource_name",
             ),
         };
-        let _: Vec<(
-            u8,
-            String,
-            Option<String>,
-            Option<String>,
-            u8,
-            Option<String>,
-        )> = conn.query(sql)?;
+        conn.exec_drop(
+            sql,
+            params! {
+                param_name => &acl.resource_name,
+            },
+        )?;
         return Ok(());
     }
     async fn save_blacklist(&self, _blacklist: MqttAclBlackList) -> ResultMqttBrokerError {

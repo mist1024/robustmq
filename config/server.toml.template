@@ -67,7 +67,7 @@ storage_type = "memory"
 [mqtt.runtime]
 heartbeat_timeout = "10s"
 default_user = "admin"
-default_password = "pwd123"
+default_password = "robustmq@secure!"
 max_connection_num = 5000000
 
 [mqtt.system_monitor]
