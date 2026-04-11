@@ -564,6 +564,19 @@ impl AdminHttpClient {
             .await
     }
 
+    /// Get ban log list
+    pub async fn get_ban_log_list<T, R>(
+        &self,
+        request: &T,
+    ) -> Result<PageReplyData<R>, HttpClientError>
+    where
+        T: Serialize,
+        R: for<'de> Deserialize<'de>,
+    {
+        self.get_with_params(&api_path(MQTT_BAN_LOG_LIST_PATH), request)
+            .await
+    }
+
     /// Set cluster configuration
     pub async fn set_cluster_config<T>(&self, request: &T) -> Result<String, HttpClientError>
     where

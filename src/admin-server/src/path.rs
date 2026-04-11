@@ -127,8 +127,18 @@ pub const MCP_PATH: &str = "/mcp";
 // Utility functions for building API paths with prefix
 pub const API_PREFIX: &str = "/api";
 
-/// Build full API path with prefix
+/// Build full API path with prefix.
+///
+/// Accepts an empty string to return just the API prefix (`/api`),
+/// or a path starting with `'/'` to append to the prefix.
+///
+/// # Panics
+/// Panics if `path` is non-empty and does not start with `'/'`.
 pub fn api_path(path: &str) -> String {
+    assert!(
+        path.is_empty() || path.starts_with('/'),
+        "API path must be empty or start with '/', got: \"{path}\""
+    );
     format!("{API_PREFIX}{path}")
 }
 
@@ -144,14 +154,96 @@ mod tests {
     }
 
     #[test]
-    fn test_path_constants() {
-        // Verify all paths start with /
-        assert!(STATUS_PATH.starts_with('/'));
-        assert!(MQTT_OVERVIEW_PATH.starts_with('/'));
-        assert!(CLUSTER_CONFIG_SET_PATH.starts_with('/'));
+    fn test_api_path_status() {
+        assert_eq!(api_path(STATUS_PATH), "/api/status");
+    }
 
-        // Verify paths don't already contain /api prefix
-        assert!(!MQTT_OVERVIEW_PATH.starts_with("/api"));
-        assert!(!CLUSTER_CONFIG_GET_PATH.starts_with("/api"));
+    #[test]
+    fn test_api_path_empty_returns_prefix() {
+        assert_eq!(api_path(""), "/api");
+    }
+
+    #[test]
+    #[should_panic(expected = "API path must be empty or start with '/'")]
+    fn test_api_path_rejects_missing_leading_slash() {
+        api_path("status");
+    }
+
+    #[test]
+    fn test_all_path_constants_start_with_slash() {
+        let all_paths = [
+            STATUS_PATH,
+            HEALTH_READY_PATH,
+            HEALTH_NODE_PATH,
+            HEALTH_CLUSTER_PATH,
+            CLUSTER_CONFIG_SET_PATH,
+            CLUSTER_CONFIG_GET_PATH,
+            CLUSTER_HEALTHY_PATH,
+            STORAGE_ENGINE_SHARD_LIST_PATH,
+            STORAGE_ENGINE_SHARD_CREATE_PATH,
+            STORAGE_ENGINE_SHARD_DELETE_PATH,
+            STORAGE_ENGINE_SEGMENT_LIST_PATH,
+            STORAGE_ENGINE_OFFSET_BY_TIMESTAMP_PATH,
+            STORAGE_ENGINE_OFFSET_BY_GROUP_PATH,
+            STORAGE_ENGINE_OFFSET_COMMIT_PATH,
+            MQTT_OVERVIEW_PATH,
+            MQTT_MONITOR_PATH,
+            MQTT_CLIENT_LIST_PATH,
+            MQTT_SESSION_LIST_PATH,
+            MQTT_TOPIC_LIST_PATH,
+            MQTT_TOPIC_DETAIL_PATH,
+            MQTT_TOPIC_DELETE_PATH,
+            MQTT_TOPIC_REWRITE_LIST_PATH,
+            MQTT_TOPIC_REWRITE_CREATE_PATH,
+            MQTT_TOPIC_REWRITE_DELETE_PATH,
+            MQTT_SUBSCRIBE_LIST_PATH,
+            MQTT_SUBSCRIBE_DETAIL_PATH,
+            MQTT_AUTO_SUBSCRIBE_LIST_PATH,
+            MQTT_AUTO_SUBSCRIBE_CREATE_PATH,
+            MQTT_AUTO_SUBSCRIBE_DELETE_PATH,
+            MQTT_SLOW_SUBSCRIBE_LIST_PATH,
+            MQTT_USER_LIST_PATH,
+            MQTT_USER_CREATE_PATH,
+            MQTT_USER_DELETE_PATH,
+            MQTT_ACL_LIST_PATH,
+            MQTT_ACL_CREATE_PATH,
+            MQTT_ACL_DELETE_PATH,
+            MQTT_BLACKLIST_LIST_PATH,
+            MQTT_BLACKLIST_CREATE_PATH,
+            MQTT_BLACKLIST_DELETE_PATH,
+            MQTT_FLAPPING_DETECT_LIST_PATH,
+            MQTT_CONNECTOR_LIST_PATH,
+            MQTT_CONNECTOR_CREATE_PATH,
+            MQTT_CONNECTOR_DETAIL_PATH,
+            MQTT_CONNECTOR_DELETE_PATH,
+            MQTT_SCHEMA_LIST_PATH,
+            MQTT_SCHEMA_CREATE_PATH,
+            MQTT_SCHEMA_DELETE_PATH,
+            MQTT_SCHEMA_BIND_LIST_PATH,
+            MQTT_SCHEMA_BIND_CREATE_PATH,
+            MQTT_SCHEMA_BIND_DELETE_PATH,
+            TENANT_LIST_PATH,
+            TENANT_CREATE_PATH,
+            TENANT_UPDATE_PATH,
+            TENANT_DELETE_PATH,
+            MQTT_TENANT_LIST_PATH,
+            MQTT_TENANT_CREATE_PATH,
+            MQTT_TENANT_DELETE_PATH,
+            MQTT_SYSTEM_ALARM_LIST_PATH,
+            MQTT_BAN_LOG_LIST_PATH,
+            MQTT_MESSAGE_SEND_PATH,
+            MQTT_MESSAGE_READ_PATH,
+            MCP_PATH,
+        ];
+        for path in all_paths {
+            assert!(
+                path.starts_with('/'),
+                "Path constant must start with '/', got: \"{path}\""
+            );
+            assert!(
+                !path.starts_with("/api"),
+                "Path constant must not contain /api prefix, got: \"{path}\""
+            );
+        }
     }
 }
