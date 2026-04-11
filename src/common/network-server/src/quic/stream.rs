@@ -13,8 +13,8 @@
 // limitations under the License.
 
 use bytes::{BufMut, BytesMut};
-use common_base::error::common::CommonError;
 use common_base::error::ResultCommonError;
+use common_base::error::common::CommonError;
 use protocol::codec::RobustMQCodec;
 use protocol::codec::RobustMQCodecWrapper;
 use quinn::{RecvStream, SendStream};
@@ -316,9 +316,6 @@ mod tests {
 
         // The declared length in the prefix is larger than the truncated buffer,
         // so decoding must fail.
-        assert!(
-            result.is_err(),
-            "Truncated packet must fail to decode"
-        );
+        assert!(result.is_err(), "Truncated packet must fail to decode");
     }
 }
