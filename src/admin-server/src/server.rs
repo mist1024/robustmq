@@ -479,21 +479,33 @@ mod tests {
 
         let socket_addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1)), 8080);
 
-        // Test with no headers
+        // Test with no headers — returns peer IP
         let headers = HeaderMap::new();
         assert_eq!(extract_client_ip(&headers, socket_addr), "127.0.0.1");
 
-        // Test with X-Forwarded-For header
+        // Test with X-Forwarded-For header — claimed IP differs from peer,
+        // so both are included for auditability
         let mut headers = HeaderMap::new();
         headers.insert(
             "x-forwarded-for",
             "192.168.1.100, 10.0.0.1".parse().unwrap(),
         );
-        assert_eq!(extract_client_ip(&headers, socket_addr), "192.168.1.100");
+        assert_eq!(
+            extract_client_ip(&headers, socket_addr),
+            "192.168.1.100 (peer: 127.0.0.1)"
+        );
 
-        // Test with X-Real-IP header
+        // Test with X-Forwarded-For matching peer — no "(peer: …)" suffix
+        let mut headers = HeaderMap::new();
+        headers.insert("x-forwarded-for", "127.0.0.1".parse().unwrap());
+        assert_eq!(extract_client_ip(&headers, socket_addr), "127.0.0.1");
+
+        // Test with X-Real-IP header — claimed IP differs from peer
         let mut headers = HeaderMap::new();
         headers.insert("x-real-ip", "192.168.1.200".parse().unwrap());
-        assert_eq!(extract_client_ip(&headers, socket_addr), "192.168.1.200");
+        assert_eq!(
+            extract_client_ip(&headers, socket_addr),
+            "192.168.1.200 (peer: 127.0.0.1)"
+        );
     }
 }
